@@ -221,6 +221,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Plus J
 .cmp-step{display:flex;gap:6px;font-size:12px;line-height:1.5;padding:3px 0;} .cmp-step>b{color:var(--accent);}
 .cchip{display:inline-flex;gap:6px;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:99px;padding:4px 10px;font-size:12px;margin:0 4px 4px 0;} .cchip small{color:var(--text3);} .cchip button{background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px;}
 @media (max-width:680px){#topbar{flex-wrap:wrap;height:auto;padding:8px 12px;gap:6px;} #topbar .menu-btn{display:none;} #topbar .topbar-title{flex:1 1 100%;order:-1;} #topbar .btn,#topbar .add-btn{flex:1 1 auto;}}
+.lbl{width:72mm;max-width:100%;border:2px solid #000;padding:6px;margin:4px;display:inline-block;vertical-align:top;font-family:Arial,sans-serif;color:#000;background:#fff;page-break-inside:avoid;box-sizing:border-box;}
+.lbl-n{font-size:16px;font-weight:700;line-height:1.2;} .lbl-r{font-size:11px;margin-bottom:4px;}
+.lbl-l{display:flex;justify-content:space-between;gap:8px;font-size:12px;border-top:1px solid #000;padding:3px 0;} .lbl-l b{text-align:right;} .lbl-u{font-size:15px;font-weight:700;background:#eee;}
+#lb-print-area{display:none;}
+@media print{#lb-print-area,#lb-print-area *{visibility:visible !important;} #lb-print-area{display:block !important;position:absolute;left:0;top:0;width:100%;background:#fff;}}
 /* ── Restaurants ── */
 .pbatch{width:54px !important;padding:5px 6px !important;font-size:12px !important;text-align:center;flex-shrink:0;}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);}
@@ -641,7 +646,7 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
 <div class="ov" id="prep-overlay"><div class="ov-box" style="max-width:720px">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="modal-title">Prep List: <span id="prep-date"></span></div><button class="modal-close noprint" id="prep-close">✕</button></div>
 <div class="noprint" style="margin-bottom:10px"><select class="field-select" id="prep-rest" style="padding:9px 14px;font-weight:700"></select></div>
-<div class="noprint" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="fchip ptab" data-t="daily">Daily prep</button><button class="fchip ptab" data-t="weekly">Weekly specials</button><button class="fchip ptab" data-t="order">Ingredient totals</button><button class="fchip ptab" data-t="history">History</button><button class="fchip" id="prep-edit" style="margin-left:auto">✏️ Edit list</button></div>
+<div class="noprint" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="fchip ptab" data-t="daily">Daily prep</button><button class="fchip ptab" data-t="weekly">Weekly specials</button><button class="fchip ptab" data-t="order">Ingredient totals</button><button class="fchip ptab" data-t="par">Par levels</button><button class="fchip ptab" data-t="history">History</button><button class="fchip" id="prep-edit" style="margin-left:auto">✏️ Edit list</button></div>
 <div id="prep-body"></div>
 <div class="noprint" style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" id="prep-print" style="flex:1">🖨 Print</button><button class="btn btn-secondary" id="prep-copy" style="flex:1">Copy as text</button></div></div></div>
 <div class="ov" id="sh-overlay"><div class="ov-box" style="max-width:560px">
@@ -660,6 +665,20 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
 <div style="display:flex;gap:6px;margin:6px 0"><button class="btn btn-secondary" id="cmp-toggle" style="padding:6px 10px;font-size:12px">Hide recipe list</button><button class="btn btn-secondary" id="cmp-side" style="padding:6px 10px;font-size:12px">Side by side</button><button class="btn btn-secondary" id="cmp-clear" style="padding:6px 10px;font-size:12px">Clear all</button></div>
 <div id="cmp-pick"><select class="field-select" id="cmp-rest" style="margin-bottom:6px"></select><input class="field-input" id="cmp-q" placeholder="Search recipes…" style="margin-bottom:6px"><div id="cmp-list" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:4px 8px"></div></div>
 <div id="cmp-out" style="margin-top:12px"></div></div></div>
+<div class="ov" id="lb-overlay"><div class="ov-box" style="max-width:560px">
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="modal-title" id="lb-title">Shelf life &amp; label</div><button class="modal-close" id="lb-close">✕</button></div>
+<div class="section-label" style="margin:10px 0 6px">Shelf life</div>
+<div id="lb-src" class="allergen-note" style="margin:0 0 6px"></div>
+<select class="field-select" id="lb-store" style="margin-bottom:6px"><option>Fridge (0-5°C)</option><option>Fridge, covered</option><option>Freezer</option><option>Cool room</option><option>Dry store</option><option>Room temperature</option><option>Airtight container</option><option>Chilled, cryovac</option></select>
+<div style="display:flex;gap:6px;margin-bottom:6px"><input class="field-input" id="lb-qty" type="number" min="0" step="any" placeholder="Use within"><select class="field-select" id="lb-unit" style="width:auto"><option>hours</option><option>days</option><option>weeks</option><option>months</option></select></div>
+<input class="field-input" id="lb-note" placeholder="Note (for example: no exception)" style="margin-bottom:6px">
+<button class="btn btn-secondary editonly" id="lb-save" style="width:100%;padding:10px">Save shelf life</button>
+<div class="section-label" style="margin:14px 0 6px">Label</div>
+<div style="display:flex;gap:6px;margin-bottom:6px"><input class="field-input" id="lb-made" type="datetime-local" style="flex:1"><input class="field-input" id="lb-copies" type="number" min="1" value="1" style="width:70px" title="Copies"></div>
+<div style="display:flex;gap:6px;margin-bottom:8px"><input class="field-input" id="lb-by" placeholder="Prepared by"><input class="field-input" id="lb-amt" placeholder="Amount (e.g. 2 L)"></div>
+<div id="lb-prev" style="background:#fff;padding:8px;border-radius:10px"></div>
+<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary" id="lb-print" style="flex:1;padding:12px">🖨 Print label</button><button class="btn btn-secondary" id="lb-copy" style="flex:1;padding:12px">Copy label text</button></div>
+</div></div>
 <!-- RESTAURANT MANAGER -->
 <div class="ov" id="rest-overlay">
   <div class="ov-box">
@@ -1448,7 +1467,7 @@ function findRec(n){return allRecipes().find(r=>recRest(r)===prepRest&&r.name===
 function tomSpecial(){const t=(new Date().getDay()+1)%7;return specialsFor("seahorse").find(s=>s.d===t);}
 function prow(k,t){return '<label class="prow"><input type="checkbox" data-k="'+esc(k)+'"'+(prepSt[k]?' checked':'')+'><span style="flex:1;font-size:13px">'+esc(t)+'</span></label>';}
 function pitem(n,extra,i){const r=findRec(n),k=(extra?"x:":"d:")+n;
-  return '<div class="prow"><input type="checkbox" data-k="'+esc(k)+'"'+(prepSt[k]?' checked':'')+'><span class="pname'+((r||extra)?'':' missing')+'"'+(r?' data-open="'+esc(n)+'"':'')+'>'+esc(n)+'</span><input class="field-input pbatch" type="number" min="0" step="any" data-b="'+esc(n)+'" placeholder="x" title="Batches to make" value="'+esc(prepSt["b:"+n]||"")+'"><input class="field-input pnote" data-n="'+esc(n)+'" placeholder="note" value="'+esc(prepSt["n:"+n]||"")+'">'+(extra?'<button class="remove-row noprint" data-rm="'+i+'">×</button>':'')+'</div>';}
+  return '<div class="prow"><input type="checkbox" data-k="'+esc(k)+'"'+(prepSt[k]?' checked':'')+'><span class="pname'+((r||extra)?'':' missing')+'"'+(r?' data-open="'+esc(n)+'"':'')+'>'+esc(n)+'</span>'+needTag(n)+'<input class="field-input pbatch" type="number" min="0" step="any" data-b="'+esc(n)+'" placeholder="x" title="Batches to make" value="'+esc(prepSt["b:"+n]||"")+'"><input class="field-input pnote" data-n="'+esc(n)+'" placeholder="note" value="'+esc(prepSt["n:"+n]||"")+'">'+(extra?'<button class="remove-row noprint" data-rm="'+i+'">×</button>':'')+'</div>';}
 function editDaily(d){
   return '<div class="allergen-note" style="margin:0 0 8px">Type over a name to rename it. Empty the name or tap × to delete it. This changes this restaurant only.</div>'
   +d.groups.map((g,gi)=>'<div class="spcard"><div style="display:flex;gap:6px;margin-bottom:6px"><input class="field-input" style="font-weight:700" data-ed="gname" data-g="'+gi+'" value="'+esc(g[0])+'"><button class="del-btn" data-act="delGroup" data-g="'+gi+'" title="Delete group">🗑</button></div>'
@@ -1476,7 +1495,7 @@ function renderPrep(){
   sel.innerHTML=allRests().map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join(""); sel.value=prepRest;
   document.getElementById("prep-date").textContent=restName(prepRest)+" · "+new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"});
   document.querySelectorAll(".ptab").forEach(b=>{b.classList.toggle("active",b.dataset.t===prepTab); if(b.dataset.t==="weekly") b.textContent=cfg.tab2.label;});
-  const eb=document.getElementById("prep-edit"); eb.style.display=(prepTab==="order"||prepTab==="history")?"none":""; eb.textContent=prepEdit?"✔ Done editing":"✏️ Edit list";
+  const eb=document.getElementById("prep-edit"); eb.style.display=(prepTab==="order"||prepTab==="history"||prepTab==="par")?"none":""; eb.textContent=prepEdit?"✔ Done editing":"✏️ Edit list";
   let h="";
   if(prepEdit&&(prepTab==="daily"||prepTab==="weekly")){
     const d=prepData(prepRest);
@@ -1485,10 +1504,11 @@ function renderPrep(){
   } else if(prepTab==="daily"){
     if(!cfg.groups.length) h+='<div class="allergen-note">No prep list set up for this restaurant yet. Tap Edit list to build one, or add items below.</div>';
     h+='<div class="allergen-note" style="margin:0 0 6px">Tick each item when it is done. The small box is how many batches to make. It resets every day.</div>';
-    cfg.groups.forEach(g=>{h+='<div class="section-label" style="margin:12px 0 6px">'+esc(g[0])+'</div>'+g[1].map(n=>pitem(n,false)).join("");});
+    h+=needToggle();
+    cfg.groups.forEach(g=>{const items=g[1].filter(n=>!prepNeedOnly||needOf(n)!==0); if(!items.length) return; h+='<div class="section-label" style="margin:12px 0 6px">'+esc(g[0])+'</div>'+items.map(n=>pitem(n,false)).join("");});
     h+='<div class="section-label" style="margin:12px 0 6px">My items</div>'+loadExtra().map((n,i)=>pitem(n,true,i)).join("")
       +'<div class="noprint" style="display:flex;gap:6px;margin-top:8px"><input class="field-input" id="prep-extra" placeholder="Add your own prep item"><button class="btn btn-secondary" data-add="1">Add</button></div>';
-  } else if(prepTab==="order"){ h=orderHtml(); } else if(prepTab==="history"){ h=historyHtml(); }
+  } else if(prepTab==="par"){ h=parHtml(); } else if(prepTab==="order"){ h=orderHtml(); } else if(prepTab==="history"){ h=historyHtml(); }
   else if(cfg.tab2.kind==="specials"){
     const t=(new Date().getDay()+1)%7;
     if(!cfg.specials.length) h+='<div class="allergen-note">No weekly specials yet. Tap Edit list to add one.</div>';
@@ -1564,7 +1584,7 @@ document.getElementById("prep-copy").onclick=()=>{let out=document.getElementByI
 function fmtTot(t){if(t.k==="m") return t.base>=1000?(Math.round(t.base/10)/100)+" kg":Math.round(t.base)+" g"; if(t.k==="v") return t.base>=1000?(Math.round(t.base/10)/100)+" L":Math.round(t.base)+" ml"; return (Math.round(t.base*100)/100)+(t.u?" "+t.u:"");}
 function orderHtml(){
   const names=prepCfg().groups.flatMap(g=>g[1]).concat(loadExtra()), tot={}, other=[], used=[];
-  names.forEach(n=>{const b=parseFloat(prepSt["b:"+n]); if(!(b>0)) return; const r=findRec(n); if(!r||!r.ing) return; used.push(n+" x"+b);
+  names.forEach(n=>{const b=batchesOf(n); if(!(b>0)) return; const r=findRec(n); if(!r||!r.ing) return; used.push(n+" x"+b);
     r.ing.forEach(([nm,q])=>{ if(!/\d/.test(q||"")) return; const p=parseQ(q);
       if(p){const key=nm.toLowerCase()+"|"+p.k+"|"+(p.k==="c"?p.u:""); const t=tot[key]=tot[key]||{name:nm,k:p.k,u:p.u,base:0}; t.base+=p.base*b;} else other.push([nm,q,b]);});});
   if(!used.length) return '<div class="allergen-note">On the Daily prep tab, type how many batches to make in the small number box next to each item. This tab then adds up all the ingredients for those batches.</div>';
@@ -1584,7 +1604,7 @@ function historyHtml(){
     return '<div class="spcard"><b>'+esc(d)+'</b> <span class="allergen-note">'+done.length+' done</span>'+done.map(n=>'<div style="font-size:12px;margin-top:3px">✓ '+esc(n)+(st["b:"+n]?' x'+esc(st["b:"+n]):'')+(st["n:"+n]?' ('+esc(st["n:"+n])+')':'')+'</div>').join("")+'</div>';}).join("");
 }
 function markBackup(){try{localStorage.setItem("chefbook_lastbackup",String(Date.now()));}catch(e){}}
-function localSettings(){const o={}; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(/^chefbook_(prepcfg_|prep_|separate)/.test(k)) o[k]=localStorage.getItem(k);} return o;}
+function localSettings(){const o={}; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(/^chefbook_(prepcfg_|prep_|separate|par_|shelf|needonly)/.test(k)) o[k]=localStorage.getItem(k);} return o;}
 function backupData(){
   const px={}; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); if(k.startsWith("chefbook_prepx_")) px[k]=localStorage.getItem(k);}
   return {app:"chefs-recipe-book",version:2,exportedAt:new Date().toISOString(),restaurants:customRests.map(r=>({id:r.id,name:r.name})),recipes:customRecipes.map(r=>toDb(r)),
@@ -1603,7 +1623,7 @@ async function applyBackup(d){
   for(const [id,v] of Object.entries(d.allergenChecks||{})){if(!checks[id]){checks[id]=v;try{await db.doc("checks/"+id).set(v);}catch(e){}n.chk++;}}
   (d.favourites||[]).forEach(f=>favs.add(f)); saveFavs();
   Object.entries(d.prepItems||{}).forEach(([k,v])=>{if(k.startsWith("chefbook_prepx_")&&!localStorage.getItem(k)){try{localStorage.setItem(k,v);}catch(e){}}});
-  Object.entries(d.settings||{}).forEach(([k,v])=>{if(/^chefbook_(prepcfg_|prep_|separate)/.test(k)&&localStorage.getItem(k)===null){try{localStorage.setItem(k,v);}catch(e){}}});
+  Object.entries(d.settings||{}).forEach(([k,v])=>{if(/^chefbook_(prepcfg_|prep_|separate|par_|shelf|needonly)/.test(k)&&localStorage.getItem(k)===null){try{localStorage.setItem(k,v);}catch(e){}}});
   Object.assign(mainPick,d.mainPicks||{}); try{localStorage.setItem("chefbook_main",JSON.stringify(mainPick));}catch(e){}
   if(!defRest&&d.defaultRestaurant){defRest=d.defaultRestaurant;try{localStorage.setItem("chefbook_defrest",defRest);}catch(e){}}
   saveEditsLocal(); saveNotesLocal();
@@ -1783,6 +1803,59 @@ document.getElementById("cmp-side").onclick=()=>{cmpSide=!cmpSide;renderCmpOut()
 document.getElementById("cmp-clear").onclick=()=>{cmpSel=[];renderCmpList();renderCmpOut();};
 document.getElementById("cmp-list").addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.cm; if(!id) return; const i=cmpSel.indexOf(id); if(e.target.checked&&i<0) cmpSel.push(id); if(!e.target.checked&&i>=0) cmpSel.splice(i,1); renderCmpOut();});
 document.getElementById("cmp-chips").addEventListener("click",e=>{const id=e.target.dataset&&e.target.dataset.cx; if(!id) return; cmpSel=cmpSel.filter(x=>x!==id); renderCmpList(); renderCmpOut();});
+let prepNeedOnly=(()=>{try{return localStorage.getItem("chefbook_needonly")==="1";}catch(e){return false;}})();
+function parLoad(){try{return JSON.parse(localStorage.getItem("chefbook_par_"+prepRest))||{};}catch(e){return {};}}
+function parSave(o){try{localStorage.setItem("chefbook_par_"+prepRest,JSON.stringify(o));}catch(e){}}
+function parOf(n){const v=parseFloat(parLoad()[n]); return v>=0?v:null;}
+function needOf(n){const p=parOf(n); if(p===null) return null; return Math.max(0,p-(parseFloat(prepSt["h:"+n])||0));}
+function batchesOf(n){const b=parseFloat(prepSt["b:"+n]); if(b>0) return b; const nd=needOf(n); return nd>0?nd:0;}
+function needTag(n){const nd=needOf(n); return nd===null?"":(nd>0?'<span class="stp" style="color:var(--accent)">make '+nd+'</span>':'<span class="stp" style="color:var(--green)">stocked</span>');}
+function needToggle(){return '<label class="noprint" style="display:flex;gap:8px;align-items:center;margin:6px 0 4px;font-size:13px"><input type="checkbox" id="need-only" style="width:18px;height:18px"'+(prepNeedOnly?' checked':'')+'> Only show items I need to make (uses Par levels)</label>';}
+function parHtml(){const cfg=prepCfg(), P=parLoad();
+  let h='<div class="allergen-note" style="margin:0 0 8px">Par = how many batches or portions you want ready. Have = how many you have now. Make is worked out for you. Turn on "Only show items I need to make" on the Daily prep tab to hide the stocked ones.</div>';
+  cfg.groups.forEach(g=>{h+='<div class="section-label" style="margin:12px 0 6px">'+esc(g[0])+'</div>'+g[1].map(n=>{const nd=needOf(n);
+    return '<div class="prow"><span class="pname" style="cursor:default">'+esc(n)+'</span><input class="field-input pbatch" type="number" min="0" step="any" data-par="'+esc(n)+'" placeholder="Par" title="Par" value="'+esc(P[n]===undefined?"":P[n])+'"><input class="field-input pbatch" type="number" min="0" step="any" data-have="'+esc(n)+'" placeholder="Have" title="Have" value="'+esc(prepSt["h:"+n]||"")+'"><b data-mk="'+esc(n)+'" style="min-width:56px;text-align:right;font-size:12px;color:'+(nd>0?'var(--accent)':'var(--text3)')+'">'+(nd===null?"":(nd>0?"make "+nd:"stocked"))+'</b></div>';}).join("");});
+  return h;}
+function parMk(n){const nd=needOf(n); document.querySelectorAll("[data-mk]").forEach(el=>{if(el.dataset.mk===n){el.textContent=nd===null?"":(nd>0?"make "+nd:"stocked");el.style.color=nd>0?"var(--accent)":"var(--text3)";}});}
+(function(){const po2=document.getElementById("prep-overlay");
+  po2.addEventListener("input",e=>{const d=e.target.dataset||{};
+    if(d.par!==undefined){const o=parLoad(); if(e.target.value==="") delete o[d.par]; else o[d.par]=e.target.value; parSave(o); parMk(d.par);}
+    if(d.have!==undefined){prepSt["h:"+d.have]=e.target.value; savePrep(); parMk(d.have);}});
+  po2.addEventListener("change",e=>{if(e.target.id==="need-only"){prepNeedOnly=e.target.checked; try{localStorage.setItem("chefbook_needonly",prepNeedOnly?"1":"0");}catch(x){} renderPrep();}});})();
+const SHELF_DEF={"Hollandaise":{store:"Fridge (0-5°C)",qty:4,unit:"hours",note:"No exception. Discard after 4 hours."},"Spicy Coconut Dressing":{store:"Fridge (0-5°C)",qty:1,unit:"weeks",note:"Store in the fridge for up to one week."},"House Crackers":{store:"Airtight container",qty:1,unit:"weeks",note:"Use within a week."},"Cookie Dough":{store:"Airtight container",qty:1,unit:"months",note:"Store in an airtight container for up to a month."},"Smoked Beef Pastrami":{store:"Chilled, cryovac",qty:6,unit:"months",note:"Estimated 6-month shelf life."},"Walnut and Seed Loaf":{store:"Airtight container",qty:3,unit:"months",note:"Should keep for up to three months."},"Ponzu Sauce":{store:"Fridge, covered",qty:3,unit:"days",note:"Store covered and refrigerated for up to 3 days."}};
+function shelfAll(){try{return JSON.parse(localStorage.getItem("chefbook_shelf"))||{};}catch(e){return {};}}
+function shelfOf(r){const a=shelfAll(); return a[r.id||r._docId]||SHELF_DEF[r.name]||null;}
+function calcUseBy(made,q,unit){if(!(q>0)) return null; const d=new Date(made); if(unit==="hours") d.setTime(d.getTime()+q*3600e3); else if(unit==="days") d.setDate(d.getDate()+q); else if(unit==="weeks") d.setDate(d.getDate()+7*q); else d.setMonth(d.getMonth()+q); return d;}
+function fmtDT(d,time){return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short",year:"numeric"})+(time?" "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"");}
+let lbRec=null;
+function lbMade(){const v=document.getElementById("lb-made").value; return v?new Date(v):new Date();}
+function lbParts(){const r=lbRec, made=lbMade(), unit=document.getElementById("lb-unit").value, ub=calcUseBy(made,parseFloat(document.getElementById("lb-qty").value),unit);
+  const t=tagSet(r), al=ALLERGENS.filter(a=>t.has(a.id)).map(a=>a.label).join(", ")||"none detected";
+  return {r,made,ub,time:unit==="hours",store:document.getElementById("lb-store").value,al:al+(checks[r.id||r._docId]?"":" (auto-detected)"),by:document.getElementById("lb-by").value.trim(),amt:document.getElementById("lb-amt").value.trim()};}
+function lbHtml(){const x=lbParts();
+  return '<div class="lbl"><div class="lbl-n">'+esc(x.r.name)+'</div><div class="lbl-r">'+esc(restName(recRest(x.r)))+'</div>'
+   +'<div class="lbl-l"><span>Made</span><b>'+esc(fmtDT(x.made,true))+'</b></div>'
+   +'<div class="lbl-l lbl-u"><span>USE BY</span><b>'+(x.ub?esc(fmtDT(x.ub,x.time)):"Set shelf life")+'</b></div>'
+   +'<div class="lbl-l"><span>Store</span><b>'+esc(x.store)+'</b></div>'
+   +(x.amt?'<div class="lbl-l"><span>Amount</span><b>'+esc(x.amt)+'</b></div>':'')+(x.by?'<div class="lbl-l"><span>Prepared by</span><b>'+esc(x.by)+'</b></div>':'')
+   +'<div class="lbl-l"><span>Allergens</span><b>'+esc(x.al)+'</b></div></div>';}
+function renderLbl(){document.getElementById("lb-prev").innerHTML=lbHtml();}
+function openLabel(id){const r=allRecipes().find(x=>(x.id||x._docId)===id); if(!r) return; lbRec=r; const sh=shelfOf(r), saved=!!shelfAll()[id];
+  document.getElementById("lb-title").textContent="Shelf life & label: "+r.name;
+  document.getElementById("lb-store").value=sh?sh.store:"Fridge (0-5°C)"; document.getElementById("lb-qty").value=sh?sh.qty:""; document.getElementById("lb-unit").value=sh?sh.unit:"days"; document.getElementById("lb-note").value=sh?(sh.note||""):"";
+  document.getElementById("lb-src").textContent=saved?"Saved by you.":(sh?"From your original recipe sheet. Change it and tap Save if it is different.":"Not set yet. Enter how long it keeps, then tap Save.");
+  document.getElementById("lb-made").value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  renderLbl(); document.getElementById("lb-overlay").classList.add("open");}
+document.addEventListener("click",e=>{if(e.target.closest("#d-lbl,#ms-lbl")&&curRecipe) openLabel(curRecipe.id||curRecipe._docId);});
+["lb-store","lb-qty","lb-unit","lb-made","lb-by","lb-amt"].forEach(i=>{const el=document.getElementById(i); el.addEventListener("input",renderLbl); el.addEventListener("change",renderLbl);});
+document.getElementById("lb-close").onclick=()=>document.getElementById("lb-overlay").classList.remove("open");
+document.getElementById("lb-overlay").addEventListener("click",e=>{if(e.target===e.currentTarget) e.currentTarget.classList.remove("open");});
+document.getElementById("lb-save").onclick=()=>{const q=parseFloat(document.getElementById("lb-qty").value); if(!(q>0)){toast("Enter how long it keeps");return;}
+  const a=shelfAll(); a[lbRec.id||lbRec._docId]={store:document.getElementById("lb-store").value,qty:q,unit:document.getElementById("lb-unit").value,note:document.getElementById("lb-note").value.trim()};
+  try{localStorage.setItem("chefbook_shelf",JSON.stringify(a));}catch(e){} document.getElementById("lb-src").textContent="Saved by you."; toast("Shelf life saved"); renderLbl();};
+document.getElementById("lb-print").onclick=()=>{const n=Math.max(1,Math.min(60,parseInt(document.getElementById("lb-copies").value)||1)); const d=document.createElement("div"); d.id="lb-print-area"; d.innerHTML=Array(n).fill(lbHtml()).join(""); document.body.appendChild(d);
+  try{window.print();}catch(e){toast("Printing is blocked here. Use Copy label text.");} setTimeout(()=>d.remove(),4000);};
+document.getElementById("lb-copy").onclick=()=>{const x=lbParts(); cp2(x.r.name+" ("+restName(recRest(x.r))+")\nMade: "+fmtDT(x.made,true)+"\nUSE BY: "+(x.ub?fmtDT(x.ub,x.time):"not set")+"\nStore: "+x.store+(x.amt?"\nAmount: "+x.amt:"")+(x.by?"\nPrepared by: "+x.by:"")+"\nAllergens: "+x.al);};
 function filtered(){return filteredBase().filter(passesFilters).filter(passesCourse);}
 function filteredBase(){
   if(state.search){
@@ -1920,6 +1993,7 @@ function renderDetail(r){
     <div class="note-list">${r.variations.map(v=>`<div class="var-row">${v}</div>`).join("")}</div>`:"";
 
   const customBtns=`
+    <button class="share-btn" id="d-lbl">🏷 Label</button>
     <button class="share-btn" id="d-cmp">⚖ Compare</button>
     <button class="share-btn" id="d-share">📤 Share</button>
     <button class="edit-btn" id="d-edit">✏️ Edit</button>`+(custom?`
@@ -2337,6 +2411,7 @@ function openMobileSheet(r,keep){
 
   const customBtns = `
     <div style="display:flex;gap:10px;margin-top:20px;">
+      <button class="btn btn-secondary" style="flex:1;color:var(--green)" id="ms-lbl">🏷 Label</button>
       <button class="btn btn-secondary" style="flex:1;color:var(--green)" id="ms-cmp">⚖ Compare</button>
       <button class="btn btn-secondary" style="flex:1;color:var(--green)" id="ms-share">📤 Share</button>
       <button class="btn btn-secondary" style="flex:1;color:var(--blue)" id="ms-edit">✏️ Edit Recipe</button>`+(custom?`
