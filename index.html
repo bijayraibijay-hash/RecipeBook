@@ -1115,7 +1115,10 @@ function mainInfo(r){
   if(!pick){
     const pool=cands.filter(x=>x.p.k!=="c"&&!/water|stock|broth|salt|sugar/i.test(x.n));
     const arr=pool.length?pool:cands;
-    pick=arr.reduce((a,b)=>b.p.base>a.p.base?b:a);
+    const mx=arr.reduce((a,b)=>b.p.base>a.p.base?b:a);
+    const toks=nrm(r.name).split(" ").filter(w=>w.length>3&&!ING_STOP.has(w));
+    const hit=arr.filter(x=>nrm(String(x.n).replace(/\(.*?\)/g,"").split(",")[0]).split(" ").some(w=>toks.includes(w))&&x.p.base>=0.2*mx.p.base);
+    pick=hit.length?hit.reduce((a,b)=>b.p.base>a.p.base?b:a):mx;
   }
   return {cands,pick};
 }
@@ -1154,15 +1157,15 @@ function totalInfo(r){
 }
 function fmtAmt(b){return b>=1000?(Math.round(b/10)/100)+" kg or L":Math.round(b)+" g or ml";}
 function totalBarHtml(){
-  const ti=totalInfo(curRecipe); if(!ti) return "";
-  return '<div class="scale-bar" style="border-color:var(--green)"><span class="scale-label">Total amount</span><span class="scale-label" style="margin-left:4px">I need</span>'
+  const ti=totalInfo(curRecipe); if(!ti) return (curRecipe&&(curRecipe.ing||[]).length)?'<div class="scale-bar" style="border-color:var(--green)"><span class="scale-label">Batch: make exactly</span><span class="unscaled" style="margin-left:6px">Not possible for this recipe, because its amounts are not in kg or L. Use the main ingredient box or ×.</span></div>':"";
+  return '<div class="scale-bar" style="border-color:var(--green)"><span class="scale-label">Batch: make exactly</span>'
    +'<input class="scale-input" id="tot-amt" type="number" min="0" step="any" placeholder="e.g. 5" onchange="applyTotal()">'
-   +'<select class="scale-input" id="tot-unit" style="width:auto" onchange="applyTotal()"><option value="1000">kg or L</option><option value="1">g or ml</option></select>'
+   +'<select class="scale-input" id="tot-unit" style="width:auto" onchange="applyTotal()"><option value="1000">L or kg</option><option value="1">ml or g</option></select>'
    +'<span class="unscaled" style="margin-left:auto">Now about '+fmtAmt(ti.base*(state.scale||1))+(ti.how==="yield"?" (from the yield)":" (adds up the ingredients"+(ti.omitted?", not counting "+ti.omitted+" counted items":"")+")")+'. 1 L is treated as 1 kg. Cooking changes the final amount.</span></div>';
 }
 function applyTotal(){const ti=totalInfo(curRecipe); if(!ti) return; const amt=parseFloat(document.getElementById("tot-amt").value);
   if(!amt||amt<=0){toast("Type how much you need");return;} setScale(amt*parseFloat(document.getElementById("tot-unit").value)/ti.base);}
-function scaleBarHtml(){return '<details class="scale-wrap"'+((state.scale||1)!==1?' open':'')+'><summary>⚖ Scale this recipe (main ingredient, total amount, batches)</summary>'+mainBarHtml()+totalBarHtml()+scaleBarHtml0()+'</details>';}
+function scaleBarHtml(){return '<details class="scale-wrap" open><summary>⚖ Scale this recipe: by main ingredient, by exact batch amount, or ×</summary>'+mainBarHtml()+totalBarHtml()+scaleBarHtml0()+'</details>';}
 function scaleBarHtml0(){
   const s=state.scale||1;
   const presets=[[0.5,"½×"],[1,"1×"],[2,"2×"],[3,"3×"],[4,"4×"],[5,"5×"]];
