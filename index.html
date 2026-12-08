@@ -226,6 +226,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Plus J
 .lbl-l{display:flex;justify-content:space-between;gap:8px;font-size:12px;border-top:1px solid #000;padding:3px 0;} .lbl-l b{text-align:right;} .lbl-u{font-size:15px;font-weight:700;background:#eee;}
 #lb-print-area{display:none;}
 @media print{#lb-print-area,#lb-print-area *{visibility:visible !important;} #lb-print-area{display:block !important;position:absolute;left:0;top:0;width:100%;background:#fff;}}
+.scale-wrap{margin:0 0 12px;} .scale-wrap>summary{cursor:pointer;padding:10px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;font-size:13px;font-weight:600;list-style:none;} .scale-wrap>summary::-webkit-details-marker{display:none;} .scale-wrap[open]>summary{margin-bottom:8px;}
+.printonly{display:none;} @media print{.printonly{display:inline !important;}}
+@media (max-width:700px){.cmp-ing .stp{display:none;}}
+@media (max-width:680px){#topbar .add-btn{display:none;}}
+@media (max-width:480px){.ov{padding:8px !important;} .ov-box{padding:16px 14px !important;border-radius:14px !important;} .modal-title{font-size:19px;} .pnote{width:84px !important;} .pbatch{width:44px !important;} .pname{min-width:105px;}}
 /* ── Restaurants ── */
 .pbatch{width:54px !important;padding:5px 6px !important;font-size:12px !important;text-align:center;flex-shrink:0;}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);}
@@ -644,7 +649,7 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
 </div></div>
 <div class="ov" id="al-overlay"><div class="ov-box" style="max-width:380px"><div class="modal-title">Confirm allergens</div><div class="modal-sub" style="margin:4px 0 10px">Tick what this recipe really contains. It replaces the auto-detected tags.</div><div id="al-chips"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-primary" style="flex:1" onclick="saveAl(false)">Save ✔</button><button class="btn btn-secondary" onclick="saveAl(true)">Clear</button><button class="btn btn-secondary" onclick="document.getElementById('al-overlay').classList.remove('open')">Cancel</button></div></div></div>
 <div class="ov" id="prep-overlay"><div class="ov-box" style="max-width:720px">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="modal-title">Prep List: <span id="prep-date"></span></div><button class="modal-close noprint" id="prep-close">✕</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div class="modal-title">Prep List: <span id="prep-date"></span><span id="prep-restname" class="printonly"></span></div><button class="modal-close noprint" id="prep-close">✕</button></div>
 <div class="noprint" style="margin-bottom:10px"><select class="field-select" id="prep-rest" style="padding:9px 14px;font-weight:700"></select></div>
 <div class="noprint" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="fchip ptab" data-t="daily">Daily prep</button><button class="fchip ptab" data-t="weekly">Weekly specials</button><button class="fchip ptab" data-t="order">Ingredient totals</button><button class="fchip ptab" data-t="par">Par levels</button><button class="fchip ptab" data-t="history">History</button><button class="fchip" id="prep-edit" style="margin-left:auto">✏️ Edit list</button></div>
 <div id="prep-body"></div>
@@ -1157,7 +1162,7 @@ function totalBarHtml(){
 }
 function applyTotal(){const ti=totalInfo(curRecipe); if(!ti) return; const amt=parseFloat(document.getElementById("tot-amt").value);
   if(!amt||amt<=0){toast("Type how much you need");return;} setScale(amt*parseFloat(document.getElementById("tot-unit").value)/ti.base);}
-function scaleBarHtml(){return mainBarHtml()+totalBarHtml()+scaleBarHtml0();}
+function scaleBarHtml(){return '<details class="scale-wrap"'+((state.scale||1)!==1?' open':'')+'><summary>⚖ Scale this recipe (main ingredient, total amount, batches)</summary>'+mainBarHtml()+totalBarHtml()+scaleBarHtml0()+'</details>';}
 function scaleBarHtml0(){
   const s=state.scale||1;
   const presets=[[0.5,"½×"],[1,"1×"],[2,"2×"],[3,"3×"],[4,"4×"],[5,"5×"]];
@@ -1493,7 +1498,7 @@ function editLead(d){
 function renderPrep(){
   const cfg=prepCfg(), sel=document.getElementById("prep-rest");
   sel.innerHTML=allRests().map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join(""); sel.value=prepRest;
-  document.getElementById("prep-date").textContent=restName(prepRest)+" · "+new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"});
+  document.getElementById("prep-date").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}); document.getElementById("prep-restname").textContent=" · "+restName(prepRest);
   document.querySelectorAll(".ptab").forEach(b=>{b.classList.toggle("active",b.dataset.t===prepTab); if(b.dataset.t==="weekly") b.textContent=cfg.tab2.label;});
   const eb=document.getElementById("prep-edit"); eb.style.display=(prepTab==="order"||prepTab==="history"||prepTab==="par")?"none":""; eb.textContent=prepEdit?"✔ Done editing":"✏️ Edit list";
   let h="";
@@ -1575,7 +1580,7 @@ po.addEventListener("click",e=>{
   const rm=e.target.closest("[data-rm]"); if(rm){const a=loadExtra();a.splice(+rm.dataset.rm,1);saveExtra(a);renderPrep();return;}
   if(e.target.closest("[data-add]")){const v=document.getElementById("prep-extra").value.trim(); if(v){const a=loadExtra();a.push(v);saveExtra(a);renderPrep();}}});
 document.getElementById("prep-print").onclick=()=>{try{window.print();}catch(e){toast("Use Copy as text instead");}};
-document.getElementById("prep-copy").onclick=()=>{let out=document.getElementById("prep-date").textContent+" PREP LIST ("+({daily:"daily",order:"ingredient totals",history:"history"}[prepTab]||prepCfg().tab2.label.toLowerCase())+")\n";
+document.getElementById("prep-copy").onclick=()=>{let out=restName(prepRest)+" · "+document.getElementById("prep-date").textContent+" PREP LIST ("+({daily:"daily",order:"ingredient totals",history:"history"}[prepTab]||prepCfg().tab2.label.toLowerCase())+")\n";
   document.querySelectorAll("#prep-body .section-label,#prep-body .prow,#prep-body .sphead").forEach(n=>{
     if(n.classList.contains("section-label")) out+="\n"+n.textContent.toUpperCase()+"\n";
     else if(n.classList.contains("sphead")) out+="\n== "+n.textContent+" ==\n";
@@ -1800,9 +1805,9 @@ document.getElementById("cmp-rest").onchange=e=>{cmpRest=e.target.value;renderCm
 document.getElementById("cmp-q").oninput=e=>{cmpQ=e.target.value;renderCmpList();};
 document.getElementById("cmp-toggle").onclick=()=>{cmpHide=!cmpHide;renderCmpOut();};
 document.getElementById("cmp-side").onclick=()=>{cmpSide=!cmpSide;renderCmpOut();};
-document.getElementById("cmp-clear").onclick=()=>{cmpSel=[];renderCmpList();renderCmpOut();};
-document.getElementById("cmp-list").addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.cm; if(!id) return; const i=cmpSel.indexOf(id); if(e.target.checked&&i<0) cmpSel.push(id); if(!e.target.checked&&i>=0) cmpSel.splice(i,1); renderCmpOut();});
-document.getElementById("cmp-chips").addEventListener("click",e=>{const id=e.target.dataset&&e.target.dataset.cx; if(!id) return; cmpSel=cmpSel.filter(x=>x!==id); renderCmpList(); renderCmpOut();});
+document.getElementById("cmp-clear").onclick=()=>{cmpSel=[];cmpHide=false;renderCmpList();renderCmpOut();};
+document.getElementById("cmp-list").addEventListener("change",e=>{const id=e.target.dataset&&e.target.dataset.cm; if(!id) return; const i=cmpSel.indexOf(id); if(e.target.checked&&i<0) cmpSel.push(id); if(!e.target.checked&&i>=0) cmpSel.splice(i,1); if(cmpSel.length>=2&&innerWidth<700) cmpHide=true; renderCmpOut();});
+document.getElementById("cmp-chips").addEventListener("click",e=>{const id=e.target.dataset&&e.target.dataset.cx; if(!id) return; cmpSel=cmpSel.filter(x=>x!==id); if(cmpSel.length<2) cmpHide=false; renderCmpList(); renderCmpOut();});
 let prepNeedOnly=(()=>{try{return localStorage.getItem("chefbook_needonly")==="1";}catch(e){return false;}})();
 function parLoad(){try{return JSON.parse(localStorage.getItem("chefbook_par_"+prepRest))||{};}catch(e){return {};}}
 function parSave(o){try{localStorage.setItem("chefbook_par_"+prepRest,JSON.stringify(o));}catch(e){}}
