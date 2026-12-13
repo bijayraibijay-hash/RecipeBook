@@ -232,6 +232,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Plus J
 @media (max-width:680px){#topbar .add-btn{display:none;}}
 @media (max-width:480px){.ov{padding:8px !important;} .ov-box{padding:16px 14px !important;border-radius:14px !important;} .modal-title{font-size:19px;} .pnote{width:84px !important;} .pbatch{width:44px !important;} .pname{min-width:105px;}}
 .calc-tabs{display:flex;gap:6px;margin-bottom:8px;} .calc-tab{flex:1;padding:9px 4px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text2);font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;line-height:1.2;} .calc-tab.active{background:var(--accent);border-color:var(--accent);color:#1a1000;}
+.ckc{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;} .ckh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;font-size:14px;line-height:1.3;}
+.ckb{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin:5px 4px 2px 0;background:var(--surface);border:1px solid var(--border);color:var(--text2);} .ckb.est{color:var(--accent);border-color:var(--accent);} .ckb.src{color:var(--green);border-color:var(--green);}
+.ckr{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid var(--border);} .ckr>b{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);text-align:right;}
+.ck-warn{background:rgba(244,163,90,.12);border:1px solid var(--accent);border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.5;margin-bottom:8px;} .ck-foot{font-size:11px;color:var(--text3);line-height:1.5;margin-top:10px;}
 /* ── Restaurants ── */
 .pbatch{width:54px !important;padding:5px 6px !important;font-size:12px !important;text-align:center;flex-shrink:0;}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);}
@@ -433,6 +437,7 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
       </button>
       <div class="topbar-title" id="topbar-title">All Recipes</div>
       <span class="topbar-count" id="topbar-count"></span>
+      <button class="btn btn-secondary" id="cook-btn" style="padding:8px 12px;font-size:12px;white-space:nowrap">🔥 Cook</button>
       <button class="btn btn-secondary" id="cmp-btn" style="padding:8px 12px;font-size:12px;white-space:nowrap">⚖ Compare</button>
       <button class="btn btn-secondary" id="share-btn" style="padding:8px 12px;font-size:12px;white-space:nowrap">📤 Share</button>
       <button class="btn btn-secondary" id="prep-btn" style="padding:8px 12px;font-size:12px;white-space:nowrap">📋 Prep</button>
@@ -687,6 +692,12 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
 <div id="lb-prev" style="background:#fff;padding:8px;border-radius:10px"></div>
 <div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-primary" id="lb-print" style="flex:1;padding:12px">🖨 Print label</button><button class="btn btn-secondary" id="lb-copy" style="flex:1;padding:12px">Copy label text</button></div>
 </div></div>
+<div class="ov" id="ck-overlay"><div class="ov-box" style="max-width:720px">
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="modal-title">Cooking guide</div><button class="modal-close" id="ck-close">✕</button></div>
+<div class="ck-warn" style="margin-top:8px"><b>The core temperature is the rule. The time is only a guide.</b> Put a clean probe in the thickest part, away from bone, and check it before serving. Oven temperatures are for a conventional oven: for fan-forced, take off 20°C.</div>
+<div id="ck-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
+<div id="ck-opts" style="margin-bottom:8px"></div>
+<div id="ck-body"></div></div></div>
 <!-- RESTAURANT MANAGER -->
 <div class="ov" id="rest-overlay">
   <div class="ov-box">
@@ -1909,6 +1920,89 @@ document.getElementById("lb-save").onclick=()=>{const q=parseFloat(document.getE
 document.getElementById("lb-print").onclick=()=>{const n=Math.max(1,Math.min(60,parseInt(document.getElementById("lb-copies").value)||1)); const d=document.createElement("div"); d.id="lb-print-area"; d.innerHTML=Array(n).fill(lbHtml()).join(""); document.body.appendChild(d);
   try{window.print();}catch(e){toast("Printing is blocked here. Use Copy label text.");} setTimeout(()=>d.remove(),4000);};
 document.getElementById("lb-copy").onclick=()=>{const x=lbParts(); cp2(x.r.name+" ("+restName(recRest(x.r))+")\nMade: "+fmtDT(x.made,true)+"\nUSE BY: "+(x.ub?fmtDT(x.ub,x.time):"not set")+"\nStore: "+x.store+(x.amt?"\nAmount: "+x.amt:"")+(x.by?"\nPrepared by: "+x.by:"")+"\nAllergens: "+x.al);};
+const CK_M={pan:"Pan",flat:"Flat grill",char:"Char grill",o180:"Oven 180°C",o200:"Oven 200°C",o220:"Oven 220°C"};
+const CK_STK=[["Rare",2,3,"49–55°C"],["Medium rare",2.5,4,"55–60°C"],["Medium",3,4,"60–65°C"],["Medium well",3.5,5,"68–74°C"],["Well done",5.5,6,"77°C or more"]];
+const CK_OVEN={o180:[[4,5],[6,7],[8,10],[10,12],[12,15]],o200:[[3,4],[5,6],[7,8],[9,10],[11,13]],o220:[[2,3],[4,5],[6,7],[8,9],[10,11]]};
+const CK_DATA={
+chicken:{title:"Chicken",core:"75°C",rest:"3–5 min",items:[
+ {n:"Breast, skinless (about 220 g)",fz:"oven",est:1,m:{pan:[5,6,"each side"],flat:[5,6,"each side"],char:[5,6,"each side"],o180:[22,28,"total"],o200:[18,22,"total"],o220:[14,18,"total"]},note:"Pan and grills on medium heat, so the outside does not burn before the middle is cooked."},
+ {n:"Thigh, boneless",fz:"oven",est:1,m:{pan:[5,6,"each side"],flat:[5,6,"each side"],char:[5,6,"each side"],o180:[25,30,"total"],o200:[20,25,"total"],o220:[16,20,"total"]}},
+ {n:"Thigh or drumstick, bone in",fz:"oven",est:1,m:{o180:[40,45,"total"],o200:[32,38,"total"],o220:[26,30,"total"]}},
+ {n:"Wings",fz:"oven",est:1,m:{o180:[40,45,"total"],o200:[30,35,"total"],o220:[25,28,"total"]}},
+ {n:"Crumbed schnitzel (about 200 g, flattened)",fz:"oven",est:1,m:{pan:[3,4,"each side, shallow fry"],o200:[14,18,"total"]},note:"Frozen crumbed products: follow the packet and still reach 75°C in the centre."},
+ {n:"Whole chicken (1.5 kg)",fz:"thaw",est:0,lines:["Oven 180°C: about 90 min (30 min per 500 g)","Oven 200°C: about 70–80 min (my estimate)","Oven 220°C: about 55–65 min (my estimate)","Rest 15–20 min under foil"]}]},
+pork:{title:"Pork",core:"70°C (steaks and pieces), 70–75°C (roasts)",rest:"3–5 min",items:[
+ {n:"Loin steak or chop (2.5 cm)",fz:"oven",est:1,m:{pan:[4,5,"each side"],flat:[4,5,"each side"],char:[4,5,"each side"],o180:[6,10,"after a 2 min per side sear"],o200:[5,8,"after a 2 min per side sear"],o220:[4,6,"after a 2 min per side sear"]}},
+ {n:"Fillet (tenderloin)",fz:"oven",est:1,m:{pan:[6,8,"total, turning to brown all sides"],o180:[12,15,"total"],o200:[10,13,"total"],o220:[8,10,"total"]}},
+ {n:"Roast with crackling",fz:"thaw",est:0,lines:["Score the rind. Oven 240°C for 25 min,","then 180°C for about 20 min per 500 g","Rest 15–20 min"]},
+ {n:"Belly, shoulder, scotch fillet (slow roast)",fz:"thaw",est:0,lines:["Covered, oven 160°C for 3–4 hours, until fork-tender"]},
+ {n:"Ribs",fz:"thaw",est:0,lines:["Oven 170°C for 2 h to 2 h 30, covered"]}]},
+lamb:{title:"Lamb and beef (other cuts)",core:"63°C or more (see Steak and Safe temperatures)",rest:"3–5 min for chops, 15–20 min for roasts",items:[
+ {n:"Lamb cutlets or chops (2.5 cm), medium rare",fz:"oven",est:1,m:{pan:[3,4,"each side"],flat:[3,4,"each side"],char:[3,4,"each side"],o180:[6,8,"after a 2 min per side sear"],o200:[5,7,"after a 2 min per side sear"],o220:[4,6,"after a 2 min per side sear"]}},
+ {n:"Lamb leg, loin or rack (roast)",fz:"thaw",est:0,lines:["Oven 180°C, per 500 g:","Rare 20–25 min, medium 25–30 min","Rest 15–20 min"]},
+ {n:"Beef fillet, rib eye or rump (roast)",fz:"thaw",est:0,lines:["Oven 200°C, per 500 g:","Rare 15–20 min, medium 20–25 min, well done 25–30 min","Rest 15–20 min"]},
+ {n:"Beef blade, round or topside (roast)",fz:"thaw",est:0,lines:["Oven 160°C, per 500 g:","Rare 20–25 min, medium 25–30 min, well done 30–35 min","Rest 15–20 min"]}]},
+mince:{title:"Mince, burgers and sausages",core:"75°C all the way through",rest:"2–3 min",items:[
+ {n:"Beef burger patty (180 g, 2 cm)",fz:"ok",est:1,m:{flat:[4,5,"each side"],char:[4,5,"each side"],pan:[4,5,"each side"],o200:[14,18,"total"]},note:"No pink in the middle and the juices run clear. Frozen patties: follow the packet and use a lower heat."},
+ {n:"Sausages, thick",fz:"ok",est:0,m:{pan:[10,14,"total, turning"],flat:[12,15,"total, turning"],char:[12,15,"total, turning"],o180:[20,25,"total"],o200:[18,22,"total"]}},
+ {n:"Meatballs (about 40 g)",fz:"ok",est:1,m:{pan:[8,10,"total, turning"],o200:[12,15,"total"]}},
+ {n:"Rolled or stuffed roasts, liver and other offal",fz:"thaw",est:0,lines:["Cook right through to 75°C in the centre","Do not serve rare"]}]},
+fish:{title:"Fish and seafood",core:"63°C, flesh opaque and flaking",rest:"1–2 min",items:[
+ {n:"Fillet, skin on (about 180 g, 2.5 cm)",fz:"oven",est:1,m:{pan:[4,6,"total, skin side first"],flat:[5,7,"total"],char:[5,7,"total"],o180:[12,15,"total"],o200:[10,12,"total"],o220:[8,10,"total"]}},
+ {n:"Whole fish (1 kg)",fz:"thaw",est:1,lines:["Oven 180°C: 30–35 min","Oven 200°C: 25–30 min","Oven 220°C: 20–25 min"]},
+ {n:"King prawns, peeled",fz:"ok",est:1,m:{pan:[2,3,"total"],flat:[2,3,"total"],char:[2,3,"total"],o220:[5,6,"total"]}},
+ {n:"Squid or calamari",fz:"ok",est:1,m:{pan:[1,2,"total, very hot"],flat:[1,2,"total, very hot"],char:[1,2,"total, very hot"]}}]}};
+const CK_SAFE=[["Chicken and all poultry (every cut, whole or minced) and poultry livers","75°C in the centre","FSANZ and Safe Food Queensland. NSW Food Authority lists 74°C."],
+["Mince, burgers, sausages, rolled or stuffed roasts, liver and offal","75°C in the centre","FSANZ and Safe Food Queensland. NSW Food Authority lists 71°C for mince and sausages. Alternative: 68°C held for 10 minutes (SA Health)."],
+["Pork steaks and pieces","70°C, then rest 3–5 min","Safe Food Queensland"],["Pork roasts","70–75°C, then rest 3–5 min","Safe Food Queensland"],
+["Beef, lamb and kangaroo, whole cuts (steaks, chops, roasts)","63°C medium rare, 71°C medium, 77°C well done, rest 3–5 min","Safe Food Queensland and the Food Safety Information Council. A whole, uninjected cut can be served rarer if every outside surface is fully seared."],
+["Fish","63°C","NSW Food Authority"],["Reheated leftovers","75°C in the centre","Safe Food Queensland"],
+["Hot holding after cooking","60°C or above","NSW Food Authority"],
+["Thawing","Thaw fully in the fridge or microwave, never on the bench","NSW Food Authority and SA Health"]];
+let ckCat="steak",ckMeth="pan",ckThick=2.5,ckFrozen=false;
+function ckT(t,f){let a=t[0],b=t[1]; if(f){a=Math.round(a*1.5);b=Math.round(b*1.5);} return (a===b?a:a+"–"+b)+" min"+(t[2]?" "+t[2]:"");}
+function ckRow(l,v){return '<div class="ckr"><span>'+l+'</span><b>'+v+'</b></div>';}
+function ckSteak(){
+  const f=ckThick/2.5, grill=["flat","char","pan"].includes(ckMeth); let h="";
+  if(ckFrozen) h+='<div class="ck-warn">Frozen steak: thaw it fully in the cool room first. This is the official advice, and a thick frozen steak burns on the outside before the middle is safe. If you must cook it frozen, sear it, then finish it in the oven and allow about 50% more time.</div>';
+  if(ckThick>=4&&grill) h+='<div class="ck-warn">A steak this thick: sear both sides, then finish it in the oven at 160–180°C, as Meat &amp; Livestock Australia does for thick cuts.</div>';
+  h+='<div class="ckc"><div class="ckh"><span>Steak, '+ckThick+' cm, '+(CK_M[ckMeth])+'</span><span class="ckb '+(grill?"src":"est")+'">'+(grill?"Meat &amp; Livestock Australia":"My estimate")+'</span></div>'
+   +'<div style="font-size:12px;color:var(--text3);margin-top:2px">Whole steak, taken out of the fridge about 20 minutes before. Preheat the '+(grill?"pan or grill until very hot.":"oven fully, and sear 1 minute each side in a very hot pan first.")+'</div></div>';
+  CK_STK.forEach((d,i)=>{
+    let time;
+    if(grill){ if(ckFrozen){time="Thaw first";} else {const v=Math.round(d[1]*f*2)/2; time=v+" min each side";} }
+    else { const o=CK_OVEN[ckMeth][i], k=ckFrozen?1.5:1; const a=Math.round(o[0]*f*k), b=Math.round(o[1]*f*k); time="Sear 1 min each side, then "+(a===b?a:a+"–"+b)+" min"; }
+    h+='<div class="ckc"><div class="ckh"><span>'+d[0]+'</span></div>'+ckRow("Final core after rest",d[3])+ckRow("Time",time)+ckRow("Rest",d[2]+" min")+'</div>';});
+  h+='<div class="ck-foot">Official minimum for whole cuts: 63°C medium rare, 71°C medium, 77°C well done, rest 3–5 min. Rarer than that is only for a whole steak that is not tenderised, injected or rolled, with every outside surface fully seared. The times per side are for a 2.5 cm steak and are scaled for thickness. Oven finishing times are my estimates, so probe every one.</div>';
+  return h;}
+function ckCat_(){
+  const c=CK_DATA[ckCat]; let h='<div class="ckc"><div class="ckh"><span>'+c.title+'</span></div><span class="ckb src">Safe core: '+c.core+'</span><span class="ckb">Rest: '+c.rest+'</span></div>';
+  if(ckFrozen) h+='<div class="ck-warn">Frozen: cooking from frozen takes about 50% longer, so the times below are already increased. Whole birds and large or thick pieces must be thawed first, because there is not enough time to reach a safe core temperature.</div>';
+  c.items.forEach(it=>{
+    let body="";
+    if(ckFrozen&&it.fz==="thaw") body='<div class="ck-warn" style="margin:6px 0 0">Thaw first (fridge or cool room). Too large or thick to cook safely from frozen.</div>';
+    else if(it.lines) body=it.lines.map(x=>'<div class="ckr"><span>'+x+'</span></div>').join("");
+    else Object.keys(CK_M).filter(k=>it.m[k]).forEach(k=>{ const g=["pan","flat","char"].includes(k);
+      if(ckFrozen&&it.fz==="oven"&&g) return; body+=ckRow(CK_M[k],ckT(it.m[k],ckFrozen)); });
+    if(ckFrozen&&it.fz==="oven"&&it.m) body+='<div class="ckr"><span>Pan and grill</span><b>Thaw first</b></div>';
+    h+='<div class="ckc"><div class="ckh"><span>'+it.n+'</span><span class="ckb '+(it.est?"est":"src")+'">'+(it.est?"My estimate":"Guide")+'</span></div>'+body+(it.note?'<div style="font-size:12px;color:var(--text3);margin-top:4px">'+it.note+'</div>':'')+'</div>';});
+  h+='<div class="ck-foot">Frozen times add 50% (USDA advice). Roast times: Australian Women\'s Weekly. Items marked "My estimate" have no source I could find, so rely on the probe temperature.</div>';
+  return h;}
+function ckSafe(){return '<div class="allergen-note" style="margin:0 0 8px">Minimum temperature in the centre of the thickest part. Official sources.</div>'+CK_SAFE.map(r=>'<div class="ckc"><div class="ckh"><span>'+r[0]+'</span></div>'+ckRow("Minimum","<span>"+r[1]+"</span>")+'<div style="font-size:11px;color:var(--text3)">'+r[2]+'</div></div>').join("");}
+function renderCook(){
+  const tabs=[["steak","Steak"],["chicken","Chicken"],["pork","Pork"],["lamb","Lamb &amp; beef"],["mince","Mince &amp; sausages"],["fish","Fish &amp; seafood"],["safe","Safe temperatures"]];
+  document.getElementById("ck-tabs").innerHTML=tabs.map(t=>'<button class="fchip'+(ckCat===t[0]?" active":"")+'" data-ct="'+t[0]+'">'+t[1]+'</button>').join("");
+  let o="";
+  if(ckCat!=="safe"){ o='<div style="display:flex;gap:6px;margin-bottom:6px"><button class="fchip'+(!ckFrozen?" active":"")+'" data-fz="0">Thawed or fresh</button><button class="fchip'+(ckFrozen?" active":"")+'" data-fz="1">Frozen</button></div>';
+    if(ckCat==="steak") o+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px">'+Object.keys(CK_M).map(k=>'<button class="fchip'+(ckMeth===k?" active":"")+'" data-cm="'+k+'">'+CK_M[k]+'</button>').join("")+'</div>'
+      +'<div style="display:flex;gap:6px;align-items:center;font-size:13px">Thickness <select class="field-select" id="ck-thick" style="width:auto">'+[2,2.5,3,4,5].map(x=>'<option value="'+x+'"'+(x===ckThick?" selected":"")+'>'+x+' cm</option>').join("")+'</select></div>'; }
+  document.getElementById("ck-opts").innerHTML=o;
+  document.getElementById("ck-body").innerHTML=ckCat==="steak"?ckSteak():ckCat==="safe"?ckSafe():ckCat_();}
+document.getElementById("cook-btn").onclick=()=>{renderCook();document.getElementById("ck-overlay").classList.add("open");};
+document.getElementById("ck-close").onclick=()=>document.getElementById("ck-overlay").classList.remove("open");
+document.getElementById("ck-overlay").addEventListener("click",e=>{if(e.target===e.currentTarget){e.currentTarget.classList.remove("open");return;}
+  const b=e.target.closest("[data-ct],[data-fz],[data-cm]"); if(!b) return; if(b.dataset.ct) ckCat=b.dataset.ct; if(b.dataset.fz!==undefined) ckFrozen=b.dataset.fz==="1"; if(b.dataset.cm) ckMeth=b.dataset.cm; renderCook();});
+document.getElementById("ck-overlay").addEventListener("change",e=>{if(e.target.id==="ck-thick"){ckThick=parseFloat(e.target.value);renderCook();}});
 function filtered(){return filteredBase().filter(passesFilters).filter(passesCourse);}
 function filteredBase(){
   if(state.search){
