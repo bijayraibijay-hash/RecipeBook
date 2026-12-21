@@ -236,6 +236,8 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Plus J
 .ckb{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin:5px 4px 2px 0;background:var(--surface);border:1px solid var(--border);color:var(--text2);} .ckb.est{color:var(--accent);border-color:var(--accent);} .ckb.src{color:var(--green);border-color:var(--green);}
 .ckr{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-top:1px solid var(--border);} .ckr>b{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);text-align:right;}
 .ck-warn{background:rgba(244,163,90,.12);border:1px solid var(--accent);border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.5;margin-bottom:8px;} .ck-foot{font-size:11px;color:var(--text3);line-height:1.5;margin-top:10px;}
+.imc{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;} .imc.dup{border-color:var(--accent);} .imc summary{cursor:pointer;font-size:12px;color:var(--blue);margin-top:6px;}
+.imc textarea{font-size:12px;min-height:90px;}
 /* ── Restaurants ── */
 .pbatch{width:54px !important;padding:5px 6px !important;font-size:12px !important;text-align:center;flex-shrink:0;}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border);}
@@ -531,6 +533,7 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
     <div class="modal-header">
       <div>
         <div class="modal-title" id="modal-title">Add New Recipe</div>
+        <button class="btn btn-secondary" id="im-open" type="button" style="padding:6px 12px;font-size:12px;margin-top:6px">📥 Import from Word or PDF</button>
         <div class="modal-sub">Fill in the details — Claude will automatically suggest the right category</div>
       </div>
       <button class="modal-close" id="modal-close">✕</button>
@@ -698,6 +701,19 @@ body.viewonly .add-btn,body.viewonly #bnav-add,body.viewonly .edit-btn,body.view
 <div id="ck-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"></div>
 <div id="ck-opts" style="margin-bottom:8px"></div>
 <div id="ck-body"></div></div></div>
+<div class="ov" id="im-overlay"><div class="ov-box" style="max-width:680px">
+<div style="display:flex;justify-content:space-between;align-items:center"><div class="modal-title">Import recipes</div><button class="modal-close" id="im-close">✕</button></div>
+<div class="modal-sub" style="margin:4px 0 10px">Choose a Word (.docx) or PDF file, or paste the recipe. The app reads it, you check it, then it is added to the restaurant you pick.</div>
+<input type="file" id="im-file" accept=".docx,.pdf,.txt,.md,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">
+<button class="btn btn-primary" id="im-pick" style="width:100%;padding:14px">📄 Choose a Word or PDF file</button>
+<textarea class="field-textarea" id="im-text" placeholder="…or paste a recipe here" style="min-height:70px;margin-top:10px;font-size:12px"></textarea>
+<button class="btn btn-secondary" id="im-read" style="width:100%;margin-top:6px;padding:10px">Read the pasted text</button>
+<div id="im-msg" class="modal-sub" style="margin:8px 0;color:var(--accent);min-height:18px"></div>
+<div id="im-review" style="display:none">
+<div class="section-label" style="margin:6px 0">Add to which restaurant?</div><select class="field-select" id="im-rest" style="margin-bottom:10px;font-weight:700"></select>
+<div id="im-found" class="modal-sub" style="margin-bottom:6px"></div><div id="im-list"></div>
+<button class="btn btn-primary" id="im-add" style="width:100%;padding:14px;margin-top:6px">Add to the recipe book</button></div>
+</div></div>
 <!-- RESTAURANT MANAGER -->
 <div class="ov" id="rest-overlay">
   <div class="ov-box">
@@ -2003,6 +2019,154 @@ document.getElementById("ck-close").onclick=()=>document.getElementById("ck-over
 document.getElementById("ck-overlay").addEventListener("click",e=>{if(e.target===e.currentTarget){e.currentTarget.classList.remove("open");return;}
   const b=e.target.closest("[data-ct],[data-fz],[data-cm]"); if(!b) return; if(b.dataset.ct) ckCat=b.dataset.ct; if(b.dataset.fz!==undefined) ckFrozen=b.dataset.fz==="1"; if(b.dataset.cm) ckMeth=b.dataset.cm; renderCook();});
 document.getElementById("ck-overlay").addEventListener("change",e=>{if(e.target.id==="ck-thick"){ckThick=parseFloat(e.target.value);renderCook();}});
+// ─── IMPORT RECIPES FROM WORD / PDF / TEXT ───────────────────────────────────
+const IM_PDF_VERS=["4.10.38","4.4.168"];
+const IM_UNITS="kilograms?|kgs?|grams?|gms?|grs?|mg|millilitres?|milliliters?|mls?|litres?|liters?|ltrs?|lts?|lt|cups?|tablespoons?|tbsp|tbs|tb|teaspoons?|tsp|ts|ounces?|oz|lbs?|pounds?|pcs?|pieces?|cloves?|bunch(?:es)?|sprigs?|pinch(?:es)?|dash(?:es)?|cans?|tins?|sticks?|slices?|packs?|packets?|jars?|bottles?|heads?|stalks?|leaves|handfuls?|g|l";
+const IM_NUM="\\d+\\s*[¼½¾⅓⅔⅛]|[¼½¾⅓⅔⅛]|\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?";
+const IM_QTY=new RegExp("^("+IM_NUM+")\\s*(?:x\\s*)?("+IM_UNITS+")?\\b\\.?\\s*((?:large|medium|small|big)\\b)?\\s*(?:of\\s+)?(.*)$","i");
+const IM_H={ing:/^(ingredients?|what you(?:'ll| will)? need|you will need)\b/i,met:/^(methods?|instructions?|directions?|steps?|step[- ]by[- ]step|preparation|procedure|how to make|cooking method)\b/i,note:/^(notes?|tips?|chef'?s? notes?|variations?|storage|serving suggestions?|to serve)\b/i,yld:/^(serves|serving|servings|makes|yields?|portions?)\b/i};
+const IM_CATS=["breakfast","bread","biscuits","stocks","sauces","dressings","spices","preserves","sides","mains","charcuterie","pastry","desserts","reference"];
+let imItems=[];
+function imMsg(t){document.getElementById("im-msg").textContent=t;}
+function imHead(l,k){return l.length<=45&&IM_H[k].test(l);}
+function imCap(x){x=String(x).trim(); return x?x.charAt(0).toUpperCase()+x.slice(1):x;}
+function imIng(raw,ctx){
+  let t=raw.replace(/^[\s•·▪◦\-–—*]+/,"").trim(); if(!t) return null;
+  const pre=()=>ctx.comp?ctx.comp+": ":"", isQ=x=>/^(\d|[¼½¾⅓⅔⅛])/.test(x), hdr=/^(component|ingredient|ingredients|item|quantity|qty|amount|measure)$/i;
+  let parts=t.split(/\t+|\s{3,}|\s*\|\s*/).map(x=>x.trim()).filter(Boolean);
+  if(parts.length>=2){ if(parts.every(x=>hdr.test(x))) return null;
+    if(parts.length>=3&&!isQ(parts[0])){ctx.comp=parts[0]; parts=parts.slice(1);}
+    if(parts.length===2){const a=parts[0],b=parts[1]; if(isQ(b)||/^(to taste|pinch|dash)/i.test(b)||!isQ(a)) return [pre()+imCap(a),b]; return [pre()+imCap(b),a];}
+    t=parts.join(" "); }
+  let m=t.match(/^(.+?)\s*(?::|\s[-–—]\s)\s*((?:\d|[¼½¾⅓⅔⅛]|to taste|pinch|dash).*)$/i);
+  if(m&&!isQ(m[1])) return [pre()+imCap(m[1]),m[2].trim()];
+  m=t.match(/^(handful|pinch|dash|bunch|splash|knob)\s+(?:of\s+)?(.+)$/i); if(m) return [pre()+imCap(m[2]),"1 "+m[1].toLowerCase()];
+  m=t.match(IM_QTY);
+  if(m&&String(m[4]||"").trim()){const q=(m[1]+(m[2]?" "+m[2]:"")+(m[3]?" "+m[3]:"")).replace(/\s+/g," ").trim(); return [pre()+imCap(m[4].replace(/^of\s+/i,"")),q];}
+  m=t.match(/^(.+?)[,;]?\s+(to taste|as needed|as required)$/i); if(m) return [pre()+imCap(m[1]),"To taste"];
+  return [pre()+imCap(t),""];
+}
+function imSteps(arr){const out=[];
+  arr.forEach(l=>{l=l.trim(); if(!l) return; const m=l.match(/^(?:step\s*)?\d{1,2}\s*[.):\-]\s*(\S.*)$/i);
+    if(m){out.push(m[1]);return;}
+    if(/^[•·▪◦\-–—*]\s*\S/.test(l)){out.push(l.replace(/^[•·▪◦\-–—*]\s*/,""));return;}
+    if(out.length&&/^[a-z(]/.test(l)&&!/[.!?]$/.test(out[out.length-1])) out[out.length-1]+=" "+l; else out.push(l);});
+  return out.filter(Boolean);}
+function imGuess(name){const t=name.toLowerCase();
+  if(/dressing|vinaigrette/.test(t)) return "dressings"; if(/relish|chutney|jam\b|pickle|curd/.test(t)) return "preserves";
+  if(/sauce|jus\b|gravy|glaze|aioli|mayo|salsa|pesto|puree|coulis|dip\b/.test(t)) return "sauces"; if(/stock|broth|brine/.test(t)) return "stocks";
+  if(/biscuit|cookie|cracker|biscotti|tuile/.test(t)) return "biscuits"; if(/bread|loaf|\bbun|roll\b|dough|focaccia|muffin/.test(t)) return "bread";
+  if(/cake|brownie|pudding|brulee|brûlée|tart|cheesecake|mousse|panna|custard|parfait|crumble|slice/.test(t)) return "desserts";
+  if(/muesli|granola|pancake|waffle|french toast|porridge/.test(t)) return "breakfast"; if(/spice|rub\b|seasoning|dukkah|za'atar|marinade/.test(t)) return "spices";
+  if(/salad|slaw|rice|potato|mash|chips|vegetable|risotto|bean|caponata/.test(t)) return "sides"; return "mains";}
+function imFallback(lines){
+  const ne=lines.filter(Boolean); if(ne.length<3) return [];
+  const it={inc:true,name:ne[0].replace(/\s*recipe\s*$/i,""),yield_:"",cat:"",ing:[],method:[],notes:[]}, ctx={comp:""}, ml=[];
+  ne.slice(1).forEach(l=>{ if(IM_H.yld.test(l)&&l.length<40){it.yield_=l;return;} if(IM_QTY.test(l)&&String((l.match(IM_QTY)||[])[4]||"").trim()&&l.length<70){const r=imIng(l,ctx); if(r) it.ing.push(r);} else if(l.split(" ").length>=5) ml.push(l);});
+  if(!it.ing.length) return []; it.method=imSteps(ml); it.cat=imGuess(it.name); return [it];}
+function imParse(text){
+  const lines=text.replace(/\r/g,"").split("\n").map(x=>x.replace(/\u00a0/g," ").trim());
+  const ing=[]; lines.forEach((l,i)=>{if(l&&imHead(l,"ing")) ing.push(i);});
+  if(!ing.length) return imFallback(lines);
+  const tIdx=ing.map((ix,k)=>{const lo=k?ing[k-1]+1:0;
+    for(const needBlank of [true,false]) for(let j=ix-1;j>=Math.max(lo,ix-8);j--){const l=lines[j];
+      if(l&&l.length<=70&&!/[.!?:]$/.test(l)&&!imHead(l,"met")&&!imHead(l,"note")&&!IM_H.yld.test(l)&&!/^(ingredient|component)/i.test(l)&&(!needBlank||j===0||!lines[j-1])) return j;}
+    return -1;});
+  return ing.map((ix,k)=>{
+    const end=k+1<ing.length?(tIdx[k+1]>=0?tIdx[k+1]:ing[k+1]):lines.length;
+    let name=tIdx[k]>=0?lines[tIdx[k]]:"Imported recipe "+(k+1); name=(name.replace(/\s*[-–—]?\s*recipe\s*$/i,"").replace(/^recipe\s*[:\-–]\s*/i,"").trim())||name;
+    const it={inc:true,name,yield_:"",cat:"",ing:[],method:[],notes:[]}, ctx={comp:""}, ml=[], nl=[]; let mode="ing"; let nb=0; for(let j=ix+1;j<end;j++){if(/^[•·▪◦\-–—*]\s/.test(lines[j])) nb++;} const useBul=nb>=3;
+    for(let j=(tIdx[k]>=0?tIdx[k]+1:ix);j<ix;j++){if(lines[j]&&IM_H.yld.test(lines[j])&&lines[j].length<40) it.yield_=lines[j];}
+    for(let j=ix+1;j<end;j++){const l=lines[j]; if(!l||imHead(l,"ing")) continue;
+      if(imHead(l,"met")){mode="met";continue;} if(imHead(l,"note")){mode="note";continue;}
+      if(IM_H.yld.test(l)&&l.length<40){it.yield_=l;continue;}
+      if(mode==="ing"){
+        if((l.length>90&&/[.!?]$/.test(l))||(/^\d{1,2}[.)]\s+[A-Z]/.test(l)&&l.length>25)){mode="met";ml.push(l);continue;}
+        if(/:$/.test(l)&&l.length<=40&&!/\d/.test(l)){ctx.comp=l.replace(/:$/,"").replace(/^for the\s+/i,"").trim();continue;}
+        if(useBul&&!/^[•·▪◦\-–—*]\s/.test(l)&&l.length<=45&&!/[,.\d]/.test(l)&&!/to taste/i.test(l)){ctx.comp=l.replace(/^for the\s+/i,"").trim();continue;}
+        const r=imIng(l,ctx); if(r) it.ing.push(r);}
+      else if(mode==="met") ml.push(l); else nl.push(l);}
+    it.method=imSteps(ml); it.notes=nl.map(x=>x.replace(/^[•·▪◦\-–—*]\s*/,"")).filter(Boolean); it.cat=imGuess(it.name); return it;});
+}
+async function imDocx(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf); let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0) throw new Error("ZIP");
+  const cnt=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true), ent=null;
+  for(let k=0;k<cnt;k++){ if(dv.getUint32(p,true)!==0x02014b50) break;
+    const meth=dv.getUint16(p+10,true), csz=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), lo=dv.getUint32(p+42,true), name=new TextDecoder().decode(u8.slice(p+46,p+46+nl));
+    if(name==="word/document.xml"){ent={meth,csz,lo};break;} p+=46+nl+xl+cl;}
+  if(!ent) throw new Error("ZIP");
+  const ln=dv.getUint16(ent.lo+26,true), lx=dv.getUint16(ent.lo+28,true), start=ent.lo+30+ln+lx, data=u8.slice(start,start+ent.csz);
+  const xmlBuf=ent.meth===0?data.buffer:await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+  const doc=new DOMParser().parseFromString(new TextDecoder().decode(xmlBuf),"application/xml"), out=[];
+  const ptext=pn=>{let t="";const walk=n=>{for(const c of n.childNodes){const l=c.localName; if(l==="t") t+=c.textContent; else if(l==="tab") t+="\t"; else if(l==="br") t+=" "; else if(l!=="pPr"&&c.childNodes&&c.childNodes.length) walk(c);}}; walk(pn); return t;};
+  const walkBody=node=>{for(const c of node.childNodes){const l=c.localName;
+    if(l==="p") out.push(ptext(c));
+    else if(l==="tbl"){for(const tr of c.childNodes){if(tr.localName!=="tr") continue; const cells=[]; for(const tc of tr.childNodes){if(tc.localName!=="tc") continue; const ps=[]; for(const pp of tc.childNodes){if(pp.localName==="p") ps.push(ptext(pp));} cells.push(ps.join(" ").trim());} out.push(cells.join("\t"));}}
+    else if(l==="sdt"||l==="sdtContent") walkBody(c);}};
+  walkBody(doc.getElementsByTagNameNS("*","body")[0]); return out.join("\n");
+}
+let _imPdf=null;
+function imLoadPdf(){ if(_imPdf) return _imPdf;
+  _imPdf=(async()=>{let last; for(const v of IM_PDF_VERS){try{const base="https://cdn.jsdelivr.net/npm/pdfjs-dist@"+v+"/build/"; const m=await import(base+"pdf.min.mjs"); m.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs"; return m;}catch(e){last=e;}} _imPdf=null; throw last||new Error("PDFJS");})();
+  return _imPdf;}
+async function imPdf(buf){
+  const lib=await imLoadPdf(), doc=await lib.getDocument({data:new Uint8Array(buf)}).promise; let out="";
+  for(let n=1;n<=doc.numPages;n++){const pg=await doc.getPage(n), tc=await pg.getTextContent(); const lines=[]; let cur=null,lastY=null,lastEnd=0;
+    for(const it of tc.items){ if(it.str===undefined) continue; const y=Math.round(it.transform[5]), x=it.transform[4];
+      if(cur===null||Math.abs(y-lastY)>3){ if(cur!==null) lines.push(cur); cur=""; lastY=y; lastEnd=x; }
+      const gap=x-lastEnd; if(cur&&it.str){ if(gap>25) cur+="\t"; else if(gap>1.2&&!/\s$/.test(cur)&&!/^\s/.test(it.str)) cur+=" "; }
+      cur+=it.str; lastEnd=x+(it.width||0); if(it.hasEOL){lines.push(cur);cur=null;lastY=null;}}
+    if(cur) lines.push(cur); out+=lines.join("\n")+"\n\n";}
+  return out;}
+function imRest(){const el=document.getElementById("im-rest"); const cur=el.value||((state.rest&&state.rest!=="all")?state.rest:"driftwood");
+  el.innerHTML=allRests().map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name)+'</option>').join(""); el.value=allRests().some(r=>r.id===cur)?cur:"driftwood";}
+function imDup(it){const rid=document.getElementById("im-rest").value; return allRecipes().some(r=>recRest(r)===rid&&r.name.toLowerCase()===it.name.trim().toLowerCase());}
+function imRender(){
+  document.getElementById("im-found").textContent="Found "+imItems.length+" recipe"+(imItems.length===1?"":"s")+". Tick the ones to add, and tap Check and edit to fix anything.";
+  document.getElementById("im-list").innerHTML=imItems.map((it,i)=>{const d=imDup(it);
+    return '<div class="imc'+(d?' dup':'')+'"><div style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-i="'+i+'" data-f="inc"'+(it.inc?' checked':'')+' style="width:20px;height:20px;flex-shrink:0"><input class="field-input" data-i="'+i+'" data-f="name" value="'+esc(it.name)+'" style="font-weight:700"></div>'
+     +'<div class="modal-sub" style="margin:4px 0 0">'+it.ing.length+' ingredients · '+it.method.length+' steps'+(d?' · <b style="color:var(--accent)">a recipe with this name is already in this restaurant</b>':'')+'</div>'
+     +'<details><summary>Check and edit</summary><div class="field-label">Category</div><select class="field-select" data-i="'+i+'" data-f="cat">'+IM_CATS.map(c=>'<option value="'+c+'"'+(it.cat===c?' selected':'')+'>'+esc(catLabel(c))+'</option>').join("")+'</select>'
+     +'<div class="field-label">Yield</div><input class="field-input" data-i="'+i+'" data-f="yield_" value="'+esc(it.yield_)+'">'
+     +'<div class="field-label">Ingredients (one per line: name | amount)</div><textarea class="field-textarea" data-i="'+i+'" data-f="ing">'+esc(it.ing.map(x=>x[0]+(x[1]?" | "+x[1]:"")).join("\n"))+'</textarea>'
+     +'<div class="field-label">Method (one step per line)</div><textarea class="field-textarea" data-i="'+i+'" data-f="method">'+esc(it.method.join("\n"))+'</textarea>'
+     +'<div class="field-label">Notes</div><textarea class="field-textarea" data-i="'+i+'" data-f="notes">'+esc(it.notes.join("\n"))+'</textarea></details></div>';}).join("");
+  document.getElementById("im-add").textContent="Add "+imItems.filter(x=>x.inc).length+" recipe"+(imItems.filter(x=>x.inc).length===1?"":"s")+" to the recipe book";}
+function imShow(){imRest(); imItems.forEach(it=>{it.inc=!imDup(it);}); document.getElementById("im-review").style.display="block"; imRender();}
+async function imRead(file){
+  document.getElementById("im-review").style.display="none"; imMsg("Reading "+file.name+"…"); const ext=(file.name.split(".").pop()||"").toLowerCase(); let text="";
+  try{ if(ext==="docx") text=await imDocx(await file.arrayBuffer()); else if(ext==="pdf") text=await imPdf(await file.arrayBuffer());
+    else if(ext==="doc"){imMsg("Old Word files (.doc) cannot be read. Open it in Word and save it as .docx or PDF.");return;}
+    else if(["txt","md","text","csv"].includes(ext)||(file.type||"").startsWith("text/")) text=await file.text();
+    else {imMsg("Please choose a Word (.docx), PDF or text file.");return;}
+  }catch(e){ console.warn(e); imMsg(ext==="pdf"?"The PDF reader could not load. It needs the internet the first time. You can paste the recipe text below instead.":"I could not open this file. Save it again as .docx or PDF, or paste the text below."); return; }
+  if(!text.trim()){imMsg("I found no words in this file. It looks like a scan or photo, which the app cannot read. Send it to me in the chat and I will add the recipes.");return;}
+  imFromText(text);}
+function imFromText(text){imItems=imParse(text); if(!imItems.length){imMsg("I could not find a recipe. Look for a heading called Ingredients, with the ingredients under it. You can also paste the text below.");return;} imMsg(""); imShow();}
+async function imAdd(){
+  const rid=document.getElementById("im-rest").value, list=imItems.filter(x=>x.inc&&x.name.trim());
+  if(!list.length){toast("Tick at least one recipe");return;}
+  let n=0; const t0=Date.now();
+  for(const it of list){ const rec={id:"c_"+t0+"_"+n,restaurant:rid,sec:"",cat:it.cat||"mains",name:it.name.trim(),yield_:it.yield_||"",ing:it.ing.filter(x=>String(x[0]).trim()),method:it.method,...(it.notes.length?{notes:it.notes}:{}),createdAt:new Date().toISOString()};
+    if(db){try{await db.collection("recipes").add(toDb(rec));}catch(e){console.warn(e);}} else {customRecipes.push(rec); saveLocal();} n++; }
+  document.getElementById("im-overlay").classList.remove("open"); state.rest=rid; state.cat="all"; state.course=""; state.sub=""; state.search=""; update();
+  toast("Added "+n+" recipe"+(n===1?"":"s")+" to "+restName(rid));}
+function openImport(){document.getElementById("modal-overlay").classList.remove("open"); document.getElementById("im-text").value=""; imMsg(""); document.getElementById("im-review").style.display="none"; document.getElementById("im-overlay").classList.add("open");}
+document.getElementById("im-open").onclick=openImport;
+document.getElementById("im-close").onclick=()=>document.getElementById("im-overlay").classList.remove("open");
+document.getElementById("im-pick").onclick=()=>document.getElementById("im-file").click();
+document.getElementById("im-file").onchange=e=>{const f=e.target.files[0]; if(f) imRead(f); e.target.value="";};
+document.getElementById("im-read").onclick=()=>{const t=document.getElementById("im-text").value; if(!t.trim()){imMsg("Paste the recipe text first.");return;} imFromText(t);};
+document.getElementById("im-rest").onchange=()=>{imItems.forEach(it=>{it.inc=!imDup(it);}); imRender();};
+document.getElementById("im-add").onclick=imAdd;
+(function(){const l=document.getElementById("im-list");
+  l.addEventListener("change",e=>{const d=e.target.dataset||{}; if(d.i===undefined) return; const it=imItems[+d.i]; if(!it) return; const f=d.f, v=e.target.value;
+    if(f==="inc") it.inc=e.target.checked; else if(f==="name") it.name=v; else if(f==="cat") it.cat=v; else if(f==="yield_") it.yield_=v;
+    else if(f==="ing") it.ing=v.split("\n").map(x=>x.trim()).filter(Boolean).map(x=>{const q=x.split(/\s*\|\s*/); return [q[0],q.slice(1).join(" ")];});
+    else if(f==="method") it.method=v.split("\n").map(x=>x.trim()).filter(Boolean); else if(f==="notes") it.notes=v.split("\n").map(x=>x.trim()).filter(Boolean);
+    const open=[...l.querySelectorAll("details")].map(x=>x.open); imRender(); [...l.querySelectorAll("details")].forEach((x,i)=>{x.open=!!open[i];});});})();
 function filtered(){return filteredBase().filter(passesFilters).filter(passesCourse);}
 function filteredBase(){
   if(state.search){
@@ -2267,7 +2431,7 @@ function validateModal(){
 function openModal(recipe=null){
   editingId=recipe?(recipe.id||recipe._docId):null;
   fillRestSelect(recipe?recRest(recipe):(state.rest!=="all"?state.rest:"driftwood"));
-  document.getElementById("modal-title").textContent=recipe?"Edit Recipe":"Add New Recipe";
+  {const _mt=recipe?"Edit Recipe":"Add New Recipe"; document.getElementById("modal-title").textContent=_mt; document.getElementById("im-open").style.display=(_mt==="Add New Recipe")?"":"none";}
   document.getElementById("f-name").value=recipe?.name||"";
   document.getElementById("f-yield").value=recipe?.yield_||"";
   document.getElementById("f-cat").value=recipe?.cat||"";
