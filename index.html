@@ -1029,7 +1029,7 @@ function setDbStatus(type,msg){
 function toDb(r){const o={...r}; if(Array.isArray(o.ing)) o.ing=o.ing.map(x=>Array.isArray(x)?{n:x[0],q:x[1]||""}:x); delete o._docId; delete o._edited; return o;}
 function fromDb(r){const o={...r}; if(Array.isArray(o.ing)) o.ing=o.ing.map(x=>Array.isArray(x)?x:[x.n,x.q||""]); return o;}
 function applyEdit(r){const e=edits[r.id]; return e?{...r,...e,id:r.id,_edited:true}:r;}
-function allRecipes(){return[...BUILTIN.map(applyEdit),...customRecipes];}
+function allRecipes(){return[...BUILTIN.map(applyEdit),...customRecipes.map(r=>{const c={...r}; autoOrder(c); return c;})];}
 
 // ─── MY NOTES + RESTORE ORIGINAL ─────────────────────────────────────────────
 let alRid=null,alSel=new Set();
@@ -1245,7 +1245,7 @@ function setScale(v){
 
 // ─── ALLERGEN & DIET DETECTION (from ingredient names) ───────────────────────
 const ALLERGENS=[
-  {id:"gluten",label:"Gluten",color:"#F4A261",re:/\b(flour|bread|crumbs?|pasta|oats?|couscous|biscuits?|soy sauce|light soy|kecap manis|gravy|worcestershire|lavosh|muffins?|barley|rye|semolina|bulgur|panko|improver|gnocchi)\b/i,skip:/gluten[\s-]*free|^gf\b/i},
+  {id:"gluten",label:"Gluten",color:"#F4A261",re:/\b(flour|bread|crumbs?|pasta|oats?|couscous|biscuits?|soy sauce|light soy|kecap manis|gravy|worcestershire|lavosh|muffins?|barley|rye|semolina|bulgur|panko|improver|gnocchi|spaghetti|linguine|penne|fettuccine|tagliatelle|pappardelle|macaroni|lasagn[ae]|noodles?|ravioli|tortillas?|pita|naan|wheat|pastry|dough|crackers?|beer|malt|brioche|buns?)\b/i,skip:/gluten[\s-]*free|^gf\b/i},
   {id:"dairy",label:"Dairy",color:"#60A5FA",re:/\b(milk|butter|buttermilk|cream|cheese|yoghurt|yogurt|parmesan|ghee|mascarpone|ricotta|custard)\b/i,skip:/coconut|peanut|cocoa/i},
   {id:"egg",label:"Egg",color:"#FBBF24",re:/\beggs?\b|\byolks?\b|mayonnaise|\bmayo\b|aioli/i,skip:null},
   {id:"nuts",label:"Nuts",color:"#F87171",re:/almond|hazelnut|walnut|pistachio|cashew|macadamia|pecan|peanut|frangelico|\bnuts?\b/i,skip:null},
@@ -2043,6 +2043,7 @@ function imIng(raw,ctx){
   m=t.match(/^(handful|pinch|dash|bunch|splash|knob)\s+(?:of\s+)?(.+)$/i); if(m) return [pre()+imCap(m[2]),"1 "+m[1].toLowerCase()];
   m=t.match(IM_QTY);
   if(m&&String(m[4]||"").trim()){const q=(m[1]+(m[2]?" "+m[2]:"")+(m[3]?" "+m[3]:"")).replace(/\s+/g," ").trim(); return [pre()+imCap(m[4].replace(/^of\s+/i,"")),q];}
+  m=t.match(IM_QTY); if(m&&m[2]&&!String(m[4]||"").trim()) return [pre()+imCap(m[2]),m[1].trim()];
   m=t.match(/^(.+?)[,;]?\s+(to taste|as needed|as required)$/i); if(m) return [pre()+imCap(m[1]),"To taste"];
   return [pre()+imCap(t),""];
 }
@@ -2065,18 +2066,23 @@ function imFallback(lines){
   ne.slice(1).forEach(l=>{ if(IM_H.yld.test(l)&&l.length<40){it.yield_=l;return;} if(IM_QTY.test(l)&&String((l.match(IM_QTY)||[])[4]||"").trim()&&l.length<70){const r=imIng(l,ctx); if(r) it.ing.push(r);} else if(l.split(" ").length>=5) ml.push(l);});
   if(!it.ing.length) return []; it.method=imSteps(ml); it.cat=imGuess(it.name); return [it];}
 function imParse(text){
-  const lines=text.replace(/\r/g,"").split("\n").map(x=>x.replace(/\u00a0/g," ").trim());
+  const lines=text.replace(/\r/g,"").split("\n").map(x=>x.replace(/\u00a0/g," ").trim()).flatMap(l=>(l.match(/[•▪◦]/g)||[]).length>=2?l.split(/\s*(?=[•▪◦]\s)/).map(x=>x.trim()).filter(Boolean):[l]);
   const ing=[]; lines.forEach((l,i)=>{if(l&&imHead(l,"ing")) ing.push(i);});
   if(!ing.length) return imFallback(lines);
   const tIdx=ing.map((ix,k)=>{const lo=k?ing[k-1]+1:0;
-    for(const needBlank of [true,false]) for(let j=ix-1;j>=Math.max(lo,ix-8);j--){const l=lines[j];
+    for(const needBlank of [true,false]) for(let j=ix-1;j>=Math.max(lo,ix-16);j--){const l=lines[j];
       if(l&&l.length<=70&&!/[.!?:]$/.test(l)&&!imHead(l,"met")&&!imHead(l,"note")&&!IM_H.yld.test(l)&&!/^(ingredient|component)/i.test(l)&&(!needBlank||j===0||!lines[j-1])) return j;}
     return -1;});
+  {const f=lines.findIndex(x=>x); if(f>=0&&f<ing[0]&&ing[0]-f<=30&&lines[f].length<=70&&!/[.!?:]$/.test(lines[f])&&!imHead(lines[f],"ing")) tIdx[0]=f;}
   return ing.map((ix,k)=>{
     const end=k+1<ing.length?(tIdx[k+1]>=0?tIdx[k+1]:ing[k+1]):lines.length;
     let name=tIdx[k]>=0?lines[tIdx[k]]:"Imported recipe "+(k+1); name=(name.replace(/\s*[-–—]?\s*recipe\s*$/i,"").replace(/^recipe\s*[:\-–]\s*/i,"").trim())||name;
     const it={inc:true,name,yield_:"",cat:"",ing:[],method:[],notes:[]}, ctx={comp:""}, ml=[], nl=[]; let mode="ing"; let nb=0; for(let j=ix+1;j<end;j++){if(/^[•·▪◦\-–—*]\s/.test(lines[j])) nb++;} const useBul=nb>=3;
-    for(let j=(tIdx[k]>=0?tIdx[k]+1:ix);j<ix;j++){if(lines[j]&&IM_H.yld.test(lines[j])&&lines[j].length<40) it.yield_=lines[j];}
+    for(let j=(tIdx[k]>=0?tIdx[k]+1:ix);j<ix;j++){const l=lines[j]; if(!l) continue;
+      if(/^(serves|makes|yields?|portions?|servings?)$/i.test(l)&&lines[j+1]){it.yield_=imCap(l.toLowerCase())+" "+lines[j+1]; j++; continue;}
+      if(IM_H.yld.test(l)&&l.length<40){it.yield_=l; continue;}
+      if(/^[A-Z][A-Z &\/]{2,22}$/.test(l)&&lines[j+1]&&!/^[A-Z][A-Z &\/]{2,22}$/.test(lines[j+1])){it.notes.push(imCap(l.toLowerCase())+": "+lines[j+1]); j++; continue;}
+      if(l.length>50&&/[.!?]$/.test(l)) it.notes.unshift(l);}
     for(let j=ix+1;j<end;j++){const l=lines[j]; if(!l||imHead(l,"ing")) continue;
       if(imHead(l,"met")){mode="met";continue;} if(imHead(l,"note")){mode="note";continue;}
       if(IM_H.yld.test(l)&&l.length<40){it.yield_=l;continue;}
@@ -2086,7 +2092,7 @@ function imParse(text){
         if(useBul&&!/^[•·▪◦\-–—*]\s/.test(l)&&l.length<=45&&!/[,.\d]/.test(l)&&!/to taste/i.test(l)){ctx.comp=l.replace(/^for the\s+/i,"").trim();continue;}
         const r=imIng(l,ctx); if(r) it.ing.push(r);}
       else if(mode==="met") ml.push(l); else nl.push(l);}
-    it.method=imSteps(ml); it.notes=nl.map(x=>x.replace(/^[•·▪◦\-–—*]\s*/,"")).filter(Boolean); it.cat=imGuess(it.name); return it;});
+    it.method=imSteps(ml); it.notes=it.notes.concat(nl.map(x=>x.replace(/^[•·▪◦\-–—*]\s*/,"")).filter(Boolean)); it.cat=imGuess(it.name); return it;});
 }
 async function imDocx(buf){
   const dv=new DataView(buf), u8=new Uint8Array(buf); let e=-1;
@@ -2100,10 +2106,11 @@ async function imDocx(buf){
   const ln=dv.getUint16(ent.lo+26,true), lx=dv.getUint16(ent.lo+28,true), start=ent.lo+30+ln+lx, data=u8.slice(start,start+ent.csz);
   const xmlBuf=ent.meth===0?data.buffer:await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
   const doc=new DOMParser().parseFromString(new TextDecoder().decode(xmlBuf),"application/xml"), out=[];
-  const ptext=pn=>{let t="";const walk=n=>{for(const c of n.childNodes){const l=c.localName; if(l==="t") t+=c.textContent; else if(l==="tab") t+="\t"; else if(l==="br") t+=" "; else if(l!=="pPr"&&c.childNodes&&c.childNodes.length) walk(c);}}; walk(pn); return t;};
+  const ptext=pn=>{let t="";const walk=n=>{for(const c of n.childNodes){const l=c.localName; if(l==="t") t+=c.textContent; else if(l==="tab") t+="\t"; else if(l==="br") t+="\n"; else if(l!=="pPr"&&c.childNodes&&c.childNodes.length) walk(c);}}; walk(pn); return t;};
   const walkBody=node=>{for(const c of node.childNodes){const l=c.localName;
     if(l==="p") out.push(ptext(c));
-    else if(l==="tbl"){for(const tr of c.childNodes){if(tr.localName!=="tr") continue; const cells=[]; for(const tc of tr.childNodes){if(tc.localName!=="tc") continue; const ps=[]; for(const pp of tc.childNodes){if(pp.localName==="p") ps.push(ptext(pp));} cells.push(ps.join(" ").trim());} out.push(cells.join("\t"));}}
+    else if(l==="tbl"){for(const tr of c.childNodes){if(tr.localName!=="tr") continue; const cells=[]; for(const tc of tr.childNodes){if(tc.localName!=="tc") continue; const ps=[]; for(const pp of tc.childNodes){if(pp.localName==="p") ps.push(ptext(pp));} cells.push(ps.flatMap(t=>t.split("\n")).map(x=>x.trim()).filter(Boolean));}
+      if(cells.some(x=>x.length>1)) cells.forEach(x=>{x.forEach(y=>out.push(y)); out.push("");}); else out.push(cells.map(x=>x[0]||"").join("\t"));}}
     else if(l==="sdt"||l==="sdtContent") walkBody(c);}};
   walkBody(doc.getElementsByTagNameNS("*","body")[0]); return out.join("\n");
 }
